@@ -6,7 +6,11 @@ Using [oEmbed](http://www.oembed.com) is quick and easy.  In the typical impleme
 
 Entering the URL alone would usually not do anything all on it's own.  However, when you use the [oEmbed](http://www.oembed.com) API, the URL will "automagically" be turned into the video found at the preceding URL.  The magic part only happens for the end-user, not you.  :P
 
-{video:url=http://www.youtube.com/watch?v=hQTrUpmIgH0,type=youtube}
+<iframe width="560" height="315"
+src="https://www.youtube.com/embed/hQTrUpmIgH0" 
+frameborder="0" 
+allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" 
+allowfullscreen></iframe>
 
 You would parse the input from the end-user to pull the URL, and then run code similar to this:
 
