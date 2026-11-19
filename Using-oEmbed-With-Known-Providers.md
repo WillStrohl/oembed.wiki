@@ -1,41 +1,83 @@
-## Using oEmbed with Known Providers  
+# Using active known providers
 
-Using [oEmbed](http://www.oembed.com) is quick and easy.  In the typical implementation, your end user would enter a URL as plain text, among other text.  For example, we do this all of the time in online text editors, such as the [FCKeditor](http://ckeditor.com) or [RadEditor](http://www.telerik.com/products/aspnet-ajax/editor.aspx).  For example, they'd add a YouTube URL like so:  
+Known-provider routing is the fastest path when a resource URL matches one of the library’s active provider patterns. Use the public `Wrapper` entry point unless you specifically need a historical concrete provider class.
 
-[http://www.youtube.com/watch?v=hQTrUpmIgH0](http://www.youtube.com/watch?v=hQTrUpmIgH0)  
+## Recommended usage
 
-Entering the URL alone would usually not do anything all on it's own.  However, when you use the [oEmbed](http://www.oembed.com) API, the URL will "automagically" be turned into the video found at the preceding URL.  The magic part only happens for the end-user, not you.  :P  
+```csharp
+using WillStrohl.API.oEmbed;
 
-You would parse the input from the end-user to pull the URL, and then run code similar to this:  
+var request = new RequestInfo(
+    "https://open.spotify.com/track/1234567890",
+    640,
+    360);
 
-```vb
-Dim objYouTube As New WillStrohl.API.oEmbed.Providers.YouTube
-Dim strVideo As String
-strVideo = objYouTube.GetVideo("http://www.youtube.com/watch?v=hQTrUpmIgH0", 500, 350)
-Response.Write(strVideo)
-```  
+var html = new Wrapper().GetContent(request);
+```
 
-Or, using the open REST call of the API, you would:  
+`RequestInfo(string url, int width, int height)` sets `MaxWidth` and `MaxHeight`. The default constructor uses `-1` for both dimensions, which means no dimension parameter is added when discovery builds a request.
 
-```vb
-Dim ctlEmbed As New WillStrohl.API.oEmbed.Wrapper
-Dim objRequest As New WillStrohl.API.oEmbed.RequestInfo
-objRequest.URL = "http://www.youtube.com/watch?v=hQTrUpmIgH0"
-objRequest.MaxWidth = 500
-objRequest.MaxHeight = 350
+For active provider URLs, `Wrapper.GetContent` selects the provider and uses its endpoint or provider implementation. For unsupported URLs, it falls through to discovery; see [Using unknown providers](Using-oEmbed-With-Unknown-Providers).
 
-Dim strVideo As String
-strVideo = ctlEmbed.GetVideoContent("http://www.youtube.com/oembed", objRequest)
-Response.Write(strVideo)
-```  
+## Active automatic providers
 
-Either way, the code that gets returned, and rendered is the same:   
+| Provider | Active endpoint or behavior |
+| --- | --- |
+| Embedly | Historical provider routing retained by the library |
+| Flickr | Photo response handling |
+| Hulu | Video response handling |
+| oohEmbed | Rich response handling |
+| Qik | Video response handling |
+| Revision3 | Video response handling |
+| SoundCloud | `https://soundcloud.com/oembed`, JSON rich responses |
+| Spotify | `https://open.spotify.com/oembed`, JSON rich responses |
+| TikTok | `https://www.tiktok.com/oembed`, unauthenticated JSON responses |
+| Vimeo | Video response handling |
+| YouTube | Video response handling |
 
-```html
-<object width="425" height="344">
-    <param name="movie" value="http://www.youtube.com/v/u7zlDicbfhI&fs=1"></param>
-    <param name="allowFullScreen" value="true"></param>
-    <param name="allowscriptaccess" value="always"></param>
-    <embed src="http://www.youtube.com/v/u7zlDicbfhI&fs=1" type="application/x-shockwave-flash" width="425" height="344" allowscriptaccess="always" allowfullscreen="true"></embed>
-</object>
-```  
+Provider availability is controlled by each provider. A URL pattern matching the library does not guarantee that the remote service will respond successfully.
+
+## Modern provider examples
+
+```csharp
+var spotify = new Wrapper().GetContent(
+    new RequestInfo("https://open.spotify.com/album/1234567890"));
+
+var soundCloud = new Wrapper().GetContent(
+    new RequestInfo("https://soundcloud.com/artist/track"));
+
+var tikTok = new Wrapper().GetContent(
+    new RequestInfo("https://www.tiktok.com/@creator/video/1234567890123456789"));
+```
+
+These integrations use unauthenticated official oEmbed endpoints. They do not accept application credentials. TikTok embeds may change or become unavailable as TikTok changes its embed lifecycle.
+
+## Direct provider classes
+
+Concrete provider classes remain part of the compatibility surface. For new code, prefer `Wrapper.GetContent` because it centralizes routing, request handling, response parsing, and HTML safety.
+
+The older explicit methods are still available when an application already owns an endpoint or depends on the historical API:
+
+```csharp
+var wrapper = new Wrapper();
+var photoUrl = wrapper.GetPhotoContent(
+    "https://provider.example/oembed",
+    new RequestInfo("https://provider.example/photo/123"));
+```
+
+Use explicit endpoints only when the provider’s oEmbed contract is known and unauthenticated. The same request security and response handling rules apply.
+
+## Retained compatibility providers
+
+`PollEverywhere`, `MyOpera`, and `Viddler` remain public types and constants so existing consumers can compile against the library. Their historical URL patterns are intentionally excluded from automatic routing because current endpoint availability is not claimed.
+
+Do not interpret their public availability as a guarantee of live provider support.
+
+## Response behavior
+
+- `photo`: returns the photo URL through the existing wrapper methods.
+- `video`: returns transformed safe HTML.
+- `rich`: returns transformed safe HTML.
+- `link`: returns the response title when reached through discovery.
+
+Malformed JSON and unsupported response types are rejected rather than rendered as arbitrary HTML.
